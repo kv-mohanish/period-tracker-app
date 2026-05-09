@@ -98,3 +98,35 @@ In Android Studio:
 - NEVER share your `.env` file
 - NEVER commit `.env` to Git
 - Reset your MongoDB password at atlas.mongodb.com if exposed
+
+---
+
+## Online Hosting With Netlify
+
+This project can run as one hosted Netlify site:
+
+- React frontend is built to `dist/`
+- API routes are served by Netlify Functions from `netlify/functions/`
+- MongoDB Atlas remains the database
+
+In Netlify, set this environment variable before deploying:
+
+```
+MONGO_URI=your_mongodb_atlas_connection_string
+```
+
+Build settings:
+
+```
+Build command: npm run build
+Publish directory: dist
+Functions directory: netlify/functions
+```
+
+The production frontend uses:
+
+```
+VITE_API_URL=/api
+```
+
+So the hosted app calls API routes on the same domain, with no local IP address needed.

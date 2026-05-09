@@ -189,6 +189,7 @@ export default function PeriodTracker() {
     }
   }, []);
 
+  // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => { loadData(); }, [loadData]);
 
   const predictions = computePredictions(cycles, settings);
@@ -296,7 +297,6 @@ export default function PeriodTracker() {
   const btn = (variant = "primary") => ({
     padding: "12px 24px",
     borderRadius: 14,
-    border: "none",
     cursor: "pointer",
     fontSize: 14,
     fontWeight: 600,

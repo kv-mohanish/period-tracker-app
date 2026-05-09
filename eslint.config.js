@@ -5,7 +5,7 @@ import reactRefresh from 'eslint-plugin-react-refresh'
 import { defineConfig, globalIgnores } from 'eslint/config'
 
 export default defineConfig([
-  globalIgnores(['dist']),
+  globalIgnores(['dist', 'android/app/src/main/assets/public']),
   {
     files: ['**/*.{js,jsx}'],
     extends: [
@@ -16,6 +16,23 @@ export default defineConfig([
     languageOptions: {
       globals: globals.browser,
       parserOptions: { ecmaFeatures: { jsx: true } },
+    },
+  },
+  {
+    files: ['backend/**/*.js'],
+    languageOptions: {
+      globals: globals.node,
+    },
+  },
+  {
+    files: ['netlify/functions/**/*.js'],
+    languageOptions: {
+      globals: {
+        ...globals.node,
+        Netlify: 'readonly',
+        Request: 'readonly',
+        Response: 'readonly',
+      },
     },
   },
 ])
