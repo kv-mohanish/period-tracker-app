@@ -1,16 +1,17 @@
 import { useState, useEffect, useCallback } from "react";
+import { createLocalApi } from "./local-api.js";
 
 // ── Config ────────────────────────────────────────────────────────────────────
 // Set VITE_API_URL in frontend/.env to point to your backend
-const API = import.meta.env.VITE_API_URL || "http://localhost:4000/api";
+const API = createLocalApi(localStorage);
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => new Date().toLocaleDateString("sv-SE");
 const fmt = (d) => new Date(d + "T00:00:00").toLocaleDateString("en-US", { month: "short", day: "numeric" });
 const daysBetween = (a, b) => Math.round((new Date(b) - new Date(a)) / 86400000);
 const addDays = (d, n) => {
-  const dt = new Date(d + "T00:00:00");
-  dt.setDate(dt.getDate() + n);
+  const dt = new Date(d + "T00:00:00Z");
+  dt.setUTCDate(dt.getUTCDate() + n);
   return dt.toISOString().slice(0, 10);
 };
 
@@ -49,8 +50,8 @@ function getDayStatus(dateStr, cycles, predictions) {
   }
   if (!predictions) return null;
   if (dateStr >= predictions.nextStart && dateStr <= predictions.nextEnd) return { type: "predicted" };
-  if (dateStr >= predictions.fertileStart && dateStr <= predictions.fertileEnd) return { type: "fertile" };
   if (dateStr === predictions.ovulation) return { type: "ovulation" };
+  if (dateStr >= predictions.fertileStart && dateStr <= predictions.fertileEnd) return { type: "fertile" };
   return null;
 }
 
@@ -175,15 +176,15 @@ export default function PeriodTracker() {
   const loadData = useCallback(async () => {
     try {
       const [c, m, s] = await Promise.all([
-        fetch(`${API}/cycles`).then(r => r.json()),
-        fetch(`${API}/moods`).then(r => r.json()),
-        fetch(`${API}/settings`).then(r => r.json()),
+        API("/cycles"),
+        API("/moods"),
+        API("/settings"),
       ]);
       setCycles(c);
       setMoods(m);
       setSettings(s);
     } catch {
-      showToast("⚠️ Can't reach server — check backend");
+      showToast("⚠️ Could not load browser data");
     } finally {
       setLoading(false);
     }
@@ -201,58 +202,74 @@ export default function PeriodTracker() {
 
   // ── Handlers ──────────────────────────────────────────────────────────────
   const startPeriod = async () => {
+    try {
+
     if (activeCycle) return showToast("A cycle is already active — end it first");
-    const res = await fetch(`${API}/cycles`, {
+    if (!logForm.startDate || logForm.startDate > today()) return showToast("Select a valid start date.");
+    const res = await API("/cycles", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ startDate: logForm.startDate, flow: logForm.flow, symptoms: logForm.symptoms, notes: logForm.notes }),
     });
-    const newCycle = await res.json();
+    const newCycle = res;
     setCycles(prev => [newCycle, ...prev]);
     showToast("🌸 Period started!");
+    } catch (error) { showToast(error.message || "Could not save changes"); }
   };
 
   const endPeriod = async () => {
+    try {
+
     if (!activeCycle) return;
-    const res = await fetch(`${API}/cycles/${activeCycle._id}`, {
+    const res = await API(`/cycles/${activeCycle._id}`, {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ endDate: today() }),
     });
-    const updated = await res.json();
+    const updated = res;
     setCycles(prev => prev.map(c => c._id === updated._id ? updated : c));
     showToast("✅ Period ended");
+    } catch (error) { showToast(error.message || "Could not save changes"); }
   };
 
   const logMood = async () => {
-    const res = await fetch(`${API}/moods`, {
+    try {
+
+    const res = await API("/moods", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(moodForm),
     });
-    const saved = await res.json();
+    const saved = res;
     setMoods(prev => {
       const without = prev.filter(m => m.date !== saved.date);
       return [saved, ...without];
     });
     showToast("💕 Mood logged!");
+    } catch (error) { showToast(error.message || "Could not save changes"); }
   };
 
   const saveSettings = async () => {
-    const res = await fetch(`${API}/settings`, {
+    try {
+
+    const res = await API("/settings", {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(settings),
     });
-    const saved = await res.json();
+    const saved = res;
     setSettings(saved);
     showToast("💾 Settings saved");
+    } catch (error) { showToast(error.message || "Could not save changes"); }
   };
 
   const deleteCycle = async (id) => {
-    await fetch(`${API}/cycles/${id}`, { method: "DELETE" });
+    try {
+
+    await API(`/cycles/${id}`, { method: "DELETE" });
     setCycles(prev => prev.filter(c => c._id !== id));
     showToast("🗑️ Cycle deleted");
+    } catch (error) { showToast(error.message || "Could not save changes"); }
   };
 
   const toggleSymptom = (s) => {
@@ -580,8 +597,8 @@ export default function PeriodTracker() {
 
   return (
     <>
-      <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;600&family=DM+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
       <div style={screen}>
+        <p role="note" style={{ margin: 0, padding: "10px 16px", color: "#fce7f3", fontSize: 12, textAlign: "center" }}>Local demo only. Estimates are not medical advice or contraception guidance. Use fictional entries.</p>
         {/* Decorative blobs */}
         <div style={{ position: "fixed", top: -80, right: -60, width: 250, height: 250, borderRadius: "50%",
           background: "radial-gradient(circle, rgba(236,72,153,0.15) 0%, transparent 70%)", pointerEvents: "none" }} />
